@@ -1,0 +1,149 @@
+[
+  {
+    "subsystem": "thermal",
+    "command": "register",
+    "data": {
+      "mode": "independent",
+      "id": "high",
+      "source": "opening-high",
+      "capacity": 10,
+      "temperature": 315000,
+      "minimum": 280000,
+      "maximum": 320000,
+      "scene": "thermal-bench",
+      "request_key": "opening"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "thermal",
+    "command": "register",
+    "data": {
+      "mode": "independent",
+      "id": "low",
+      "source": "opening-low",
+      "capacity": 10,
+      "temperature": 275000,
+      "minimum": 255000,
+      "maximum": 315000,
+      "scene": "thermal-bench",
+      "request_key": "low"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "machine": "machine",
+      "direction": "inject",
+      "revision": "v1",
+      "at": 0,
+      "ratios": [
+        1,
+        2,
+        3
+      ],
+      "rates": [
+        0,
+        1,
+        2
+      ],
+      "cells": [
+        {
+          "ratio_index": 0,
+          "rate_index": 0,
+          "electric": 10,
+          "heat": 8
+        },
+        {
+          "ratio_index": 0,
+          "rate_index": 1,
+          "electric": 10,
+          "heat": 8
+        },
+        {
+          "ratio_index": 1,
+          "rate_index": 1,
+          "electric": 10,
+          "heat": 8
+        }
+      ],
+      "action": "curve",
+      "scene": "thermal-bench",
+      "request_key": "curve-inject"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "machine": "machine",
+      "direction": "withdraw",
+      "revision": "v1",
+      "at": 0,
+      "ratios": [
+        1,
+        2,
+        3
+      ],
+      "rates": [
+        0,
+        1,
+        2
+      ],
+      "cells": [
+        {
+          "ratio_index": 0,
+          "rate_index": 0,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 290000
+        },
+        {
+          "ratio_index": 0,
+          "rate_index": 1,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 290000
+        },
+        {
+          "ratio_index": 1,
+          "rate_index": 1,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 290000
+        }
+      ],
+      "action": "curve",
+      "scene": "thermal-bench",
+      "request_key": "curve-withdraw"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "work": "charge",
+      "source": "bench-charge",
+      "machine": "machine",
+      "start": 0,
+      "end": 18,
+      "mass": 20,
+      "high_pressure": 75,
+      "low_pressure": 50,
+      "layer": "high",
+      "action": "inject",
+      "scene": "thermal-bench",
+      "request_key": "charge"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

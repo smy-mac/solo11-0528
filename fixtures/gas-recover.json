@@ -1,0 +1,36 @@
+[
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 18,
+      "end": 28,
+      "mass": 10,
+      "work": "withdraw",
+      "source": "meter-withdraw",
+      "destination": "outlet",
+      "action": "withdraw",
+      "scene": "gas-bench",
+      "request_key": "withdraw"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "source": "probe",
+      "at": 28,
+      "pressure": "86.26",
+      "temperature": 310000,
+      "action": "measure",
+      "scene": "gas-bench",
+      "request_key": "late"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

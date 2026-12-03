@@ -1,0 +1,123 @@
+[
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "repair",
+      "at": 36,
+      "generation": 2,
+      "incident": "incident",
+      "action": "repair",
+      "scene": "well-bench",
+      "request_key": "repair"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-inner",
+      "at": 36,
+      "generation": 2,
+      "barrier": "inner",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "recovery-inner"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-outer",
+      "at": 36,
+      "generation": 2,
+      "barrier": "outer",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "recovery-outer"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-test-s",
+      "at": 36,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 2,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "recovery-test-s"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-test-e",
+      "at": 37,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 2,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "recovery-test-e"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-test",
+      "start": 36,
+      "end": 37,
+      "region": "tubing",
+      "tubing_start": 100,
+      "tubing_end": 100,
+      "annulus_start": "recovery-test-s",
+      "annulus_end": "recovery-test-e",
+      "collected": 0,
+      "action": "test",
+      "scene": "well-bench",
+      "request_key": "recovery-test"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "recovery-approve",
+      "at": 37,
+      "generation": 2,
+      "test": "recovery-test",
+      "action": "approve",
+      "scene": "well-bench",
+      "request_key": "recovery-approve"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

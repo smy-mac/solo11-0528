@@ -1,0 +1,255 @@
+[
+  {
+    "subsystem": "well",
+    "command": "register",
+    "data": {
+      "mode": "independent",
+      "id": "well",
+      "source": "opening-well",
+      "tubing": "tubing",
+      "outer_region": "outside",
+      "annulus": "annulus",
+      "external": "external",
+      "unlocated": "unlocated",
+      "drop_limit": "0.1",
+      "rise_limit": 3,
+      "source_account": "bench",
+      "mass": 120,
+      "temperature": 310000,
+      "cv": 1,
+      "scene": "well-bench",
+      "request_key": "opening"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-inner",
+      "at": 0,
+      "generation": 1,
+      "barrier": "inner",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "initial-inner"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-outer",
+      "at": 0,
+      "generation": 1,
+      "barrier": "outer",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "initial-outer"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test-s",
+      "at": 0,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 1,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "initial-test-s"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test-e",
+      "at": 1,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 1,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "initial-test-e"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test",
+      "start": 0,
+      "end": 1,
+      "region": "tubing",
+      "tubing_start": 100,
+      "tubing_end": 100,
+      "annulus_start": "initial-test-s",
+      "annulus_end": "initial-test-e",
+      "collected": 0,
+      "action": "test",
+      "scene": "well-bench",
+      "request_key": "initial-test"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-approve",
+      "at": 1,
+      "generation": 1,
+      "test": "initial-test",
+      "action": "approve",
+      "scene": "well-bench",
+      "request_key": "initial-approve"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "diagnostic-inner",
+      "at": 1,
+      "generation": 1,
+      "barrier": "inner",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "diagnostic-inner"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "diagnostic-outer",
+      "at": 1,
+      "generation": 1,
+      "barrier": "outer",
+      "position": "closed",
+      "action": "position",
+      "scene": "well-bench",
+      "request_key": "diagnostic-outer"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "inner-leak-s",
+      "at": 1,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 1,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "inner-leak-s"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "inner-leak-e",
+      "at": 31,
+      "region": "annulus",
+      "pressure": 15,
+      "generation": 1,
+      "action": "sample",
+      "scene": "well-bench",
+      "request_key": "inner-leak-e"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "inner-leak",
+      "start": 1,
+      "end": 31,
+      "region": "tubing",
+      "tubing_start": 100,
+      "tubing_end": 94,
+      "annulus_start": "inner-leak-s",
+      "annulus_end": "inner-leak-e",
+      "collected": 0,
+      "incident": "incident",
+      "action": "test",
+      "scene": "well-bench",
+      "request_key": "inner-leak"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "leak",
+      "work": "actual-leak",
+      "incident": "incident",
+      "start": 31,
+      "end": 36,
+      "mass": 5,
+      "action": "leak",
+      "scene": "well-bench",
+      "request_key": "leak"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "locate",
+      "at": 36,
+      "leak": "actual-leak",
+      "diagnosis": "inner-leak",
+      "action": "relocate",
+      "scene": "well-bench",
+      "request_key": "locate"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

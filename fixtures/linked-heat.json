@@ -1,0 +1,486 @@
+[
+  {
+    "subsystem": "gas",
+    "command": "register",
+    "data": {
+      "mode": "linked",
+      "cavern": {
+        "id": "cave",
+        "source": "opening-cave",
+        "V": 100,
+        "R": "0.25",
+        "cv": 1,
+        "mass": 100,
+        "temperature": 300000,
+        "pressure_min": 60,
+        "pressure_max": 100,
+        "temperature_min": 280000,
+        "temperature_max": 330000,
+        "inject_rate": 2,
+        "withdraw_rate": 2,
+        "pressure_rate": 1,
+        "pressure_tolerance": 1,
+        "temperature_tolerance": 1000
+      },
+      "well": {
+        "id": "well",
+        "source": "opening-well",
+        "tubing": "tubing",
+        "outer_region": "outside",
+        "annulus": "annulus",
+        "external": "external",
+        "unlocated": "unlocated",
+        "drop_limit": "0.1",
+        "rise_limit": 3
+      },
+      "layers": {
+        "high": {
+          "id": "high",
+          "source": "opening-high",
+          "capacity": 10,
+          "temperature": 284000,
+          "minimum": 280000,
+          "maximum": 320000
+        },
+        "low": {
+          "id": "low",
+          "source": "opening-low",
+          "capacity": 10,
+          "temperature": 275000,
+          "minimum": 255000,
+          "maximum": 315000
+        }
+      },
+      "machine": "machine",
+      "low_pressure": 50,
+      "outlet_pressure": 50,
+      "curves": [
+        {
+          "machine": "machine",
+          "direction": "inject",
+          "revision": "v1",
+          "at": 0,
+          "ratios": [
+            1,
+            2,
+            3
+          ],
+          "rates": [
+            0,
+            1,
+            2
+          ],
+          "cells": [
+            {
+              "ratio_index": 0,
+              "rate_index": 0,
+              "electric": 10,
+              "heat": 8
+            },
+            {
+              "ratio_index": 0,
+              "rate_index": 1,
+              "electric": 10,
+              "heat": 8
+            },
+            {
+              "ratio_index": 1,
+              "rate_index": 1,
+              "electric": 10,
+              "heat": 8
+            }
+          ]
+        },
+        {
+          "machine": "machine",
+          "direction": "withdraw",
+          "revision": "v1",
+          "at": 0,
+          "ratios": [
+            1,
+            2,
+            3
+          ],
+          "rates": [
+            0,
+            1,
+            2
+          ],
+          "cells": [
+            {
+              "ratio_index": 0,
+              "rate_index": 0,
+              "electric": 20,
+              "heat": 15,
+              "minimum": 290000
+            },
+            {
+              "ratio_index": 0,
+              "rate_index": 1,
+              "electric": 20,
+              "heat": 15,
+              "minimum": 290000
+            },
+            {
+              "ratio_index": 1,
+              "rate_index": 1,
+              "electric": 20,
+              "heat": 15,
+              "minimum": 290000
+            }
+          ]
+        }
+      ],
+      "scene": "linked-heat",
+      "request_key": "opening"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-inner",
+      "at": 0,
+      "generation": 1,
+      "barrier": "inner",
+      "position": "closed",
+      "action": "position",
+      "scene": "linked-heat",
+      "request_key": "initial-inner"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-outer",
+      "at": 0,
+      "generation": 1,
+      "barrier": "outer",
+      "position": "closed",
+      "action": "position",
+      "scene": "linked-heat",
+      "request_key": "initial-outer"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test-s",
+      "at": 0,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 1,
+      "action": "sample",
+      "scene": "linked-heat",
+      "request_key": "initial-test-s"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test-e",
+      "at": 1,
+      "region": "annulus",
+      "pressure": 10,
+      "generation": 1,
+      "action": "sample",
+      "scene": "linked-heat",
+      "request_key": "initial-test-e"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-test",
+      "start": 0,
+      "end": 1,
+      "region": "tubing",
+      "tubing_start": 100,
+      "tubing_end": 100,
+      "annulus_start": "initial-test-s",
+      "annulus_end": "initial-test-e",
+      "collected": 0,
+      "action": "test",
+      "scene": "linked-heat",
+      "request_key": "initial-test"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-approve",
+      "at": 1,
+      "generation": 1,
+      "test": "initial-test",
+      "action": "approve",
+      "scene": "linked-heat",
+      "request_key": "initial-approve"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-open-inner",
+      "at": 1,
+      "generation": 1,
+      "barrier": "inner",
+      "position": "open",
+      "action": "position",
+      "scene": "linked-heat",
+      "request_key": "initial-open-inner"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "initial-open-outer",
+      "at": 1,
+      "generation": 1,
+      "barrier": "outer",
+      "position": "open",
+      "action": "position",
+      "scene": "linked-heat",
+      "request_key": "initial-open-outer"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 1,
+      "end": 19,
+      "mass": 20,
+      "work": "charge",
+      "source": "meter-charge",
+      "temperature": 360000,
+      "source_account": "external-feed",
+      "layer": "high",
+      "action": "inject",
+      "scene": "linked-heat",
+      "request_key": "charge"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 19,
+      "end": 29,
+      "mass": 10,
+      "work": "discharge",
+      "source": "meter-discharge",
+      "destination": "outlet",
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "linked-heat",
+      "request_key": "discharge"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 29,
+      "end": 33,
+      "mass": 4,
+      "work": "insufficient",
+      "source": "meter-insufficient",
+      "destination": "outlet",
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "linked-heat",
+      "request_key": "insufficient"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "layer_temperature",
+      "layer_heat_balance"
+    ]
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "machine": "machine",
+      "direction": "withdraw",
+      "revision": "v2",
+      "at": 29,
+      "ratios": [
+        1,
+        2,
+        3
+      ],
+      "rates": [
+        0,
+        1,
+        2
+      ],
+      "cells": [
+        {
+          "ratio_index": 0,
+          "rate_index": 0,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 280000
+        },
+        {
+          "ratio_index": 0,
+          "rate_index": 1,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 280000
+        },
+        {
+          "ratio_index": 1,
+          "rate_index": 1,
+          "electric": 20,
+          "heat": 15,
+          "minimum": 280000
+        }
+      ],
+      "action": "curve",
+      "scene": "linked-heat",
+      "request_key": "new-curve"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 29,
+      "end": 33,
+      "mass": 4,
+      "work": "only-balance",
+      "source": "meter-only-balance",
+      "destination": "outlet",
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "linked-heat",
+      "request_key": "only-balance"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "layer_heat_balance"
+    ]
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 29,
+      "end": 33,
+      "mass": 4,
+      "work": "cool-layer",
+      "source": "meter-cool-layer",
+      "destination": "outlet",
+      "layer": "low",
+      "action": "withdraw",
+      "scene": "linked-heat",
+      "request_key": "cool-layer"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "layer_temperature"
+    ]
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "at": 29,
+      "layer": "high",
+      "source": "heater",
+      "heat": 100,
+      "action": "supplement",
+      "scene": "linked-heat",
+      "request_key": "reheat"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 29,
+      "end": 33,
+      "mass": 4,
+      "work": "recovered",
+      "source": "meter-recovered",
+      "destination": "outlet",
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "linked-heat",
+      "request_key": "recovered"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 33,
+      "end": 34,
+      "mass": 1,
+      "work": "non-electric",
+      "source": "meter-non-electric",
+      "destination": "vent-bench",
+      "action": "bypass",
+      "scene": "linked-heat",
+      "request_key": "non-electric"
+    },
+    "expect": "ok",
+    "reasons": [],
+    "result_checks": {
+      "electric_energy": 0,
+      "account": "vent-bench"
+    }
+  }
+]

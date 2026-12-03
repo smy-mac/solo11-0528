@@ -1,0 +1,23 @@
+[
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 18,
+      "end": 21,
+      "mass": 10,
+      "work": "too-fast",
+      "source": "meter-too-fast",
+      "destination": "outlet",
+      "action": "withdraw",
+      "scene": "gas-bench",
+      "request_key": "too-fast"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "mass_rate",
+      "pressure_rate"
+    ]
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "work": "axis-end",
+      "source": "bench-axis-end",
+      "machine": "machine",
+      "start": 18,
+      "end": 23,
+      "mass": 10,
+      "high_pressure": 150,
+      "low_pressure": 50,
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "thermal-bench",
+      "request_key": "axis-end"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "work": "axis-joint",
+      "source": "bench-axis-joint",
+      "machine": "machine",
+      "start": 23,
+      "end": 27,
+      "mass": 4,
+      "high_pressure": 100,
+      "low_pressure": 50,
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "thermal-bench",
+      "request_key": "axis-joint"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

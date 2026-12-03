@@ -1,0 +1,24 @@
+[
+  {
+    "subsystem": "thermal",
+    "command": "execute",
+    "data": {
+      "work": "gap",
+      "source": "bench-gap",
+      "machine": "machine",
+      "start": 18,
+      "end": 28,
+      "mass": 5,
+      "high_pressure": 100,
+      "low_pressure": 50,
+      "layer": "high",
+      "action": "withdraw",
+      "scene": "thermal-bench",
+      "request_key": "gap"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "missing_curve_cell"
+    ]
+  }
+]

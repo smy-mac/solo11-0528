@@ -1,0 +1,49 @@
+[
+  {
+    "subsystem": "gas",
+    "command": "register",
+    "data": {
+      "mode": "independent",
+      "id": "cave",
+      "source": "opening-cave",
+      "V": 100,
+      "R": "0.25",
+      "cv": 1,
+      "mass": 100,
+      "temperature": 300000,
+      "pressure_min": 60,
+      "pressure_max": 100,
+      "temperature_min": 280000,
+      "temperature_max": 330000,
+      "inject_rate": 2,
+      "withdraw_rate": 2,
+      "pressure_rate": 1,
+      "pressure_tolerance": 1,
+      "temperature_tolerance": 1000,
+      "scene": "gas-bench",
+      "request_key": "opening"
+    },
+    "expect": "ok",
+    "reasons": []
+  },
+  {
+    "subsystem": "gas",
+    "command": "execute",
+    "data": {
+      "cavern": "cave",
+      "start": 0,
+      "end": 18,
+      "mass": 20,
+      "work": "charge",
+      "source": "meter-charge",
+      "temperature": 360000,
+      "source_account": "external-feed",
+      "layer": "high",
+      "action": "inject",
+      "scene": "gas-bench",
+      "request_key": "charge"
+    },
+    "expect": "ok",
+    "reasons": []
+  }
+]

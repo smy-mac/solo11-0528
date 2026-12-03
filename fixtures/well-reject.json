@@ -1,0 +1,20 @@
+[
+  {
+    "subsystem": "well",
+    "command": "execute",
+    "data": {
+      "well": "well",
+      "source": "old-approval",
+      "at": 36,
+      "generation": 1,
+      "test": "initial-test",
+      "action": "approve",
+      "scene": "well-bench",
+      "request_key": "old-approval"
+    },
+    "expect": "rejected",
+    "reasons": [
+      "stale_well_generation"
+    ]
+  }
+]
