@@ -1,4 +1,4 @@
-from . import gas, thermal, well
+from . import delivery, gas, thermal, well
 from .store import Conflict, Rejected, dump, ident, interval, number, require, second
 
 
@@ -94,6 +94,17 @@ def actual_gas(book, data, scene, work):
     cavern = ident(data['cavern'])
     if linked:
         require(cavern == binding['cavern'], 'cavern_binding')
+    preparable = linked and not abnormal and action in ('inject', 'withdraw')
+    if preparable:
+        ref = delivery.reference(data)
+        stratum = delivery.canonical_layer(book, ident(data['layer'])) if 'layer' in data else None
+        if stratum is not None and ref is not None:
+            # A declared segment layer is part of the arrangement under review.
+            delivery.recheck(book, strict=True, reason='state_change', at=second(data['start']),
+                             pinned={ident(ref[1]): stratum})
+        order = delivery.checked(book, data, action)
+        if order is not None and order['overlapping'] and ref is None:
+            raise Rejected('delivery_reference_required')
     start, end = interval(data)
     if action == 'inject':
         account = ident(data['source_account'])
@@ -101,14 +112,26 @@ def actual_gas(book, data, scene, work):
         account = ident(data['destination'])
     if 'source' not in data:
         require(False, 'missing_actual_source')
-    current, record = gas.project(book, cavern, data, action)
-    reasons = record['violations']
+    prepared = None
+    if action == 'withdraw' and preparable:
+        prepared = delivery.prepare(book, data, action, eager=False)
+        if prepared is not None:
+            require(prepared['segment']['status'] == 'pending', 'delivery_segment_not_open')
+        physics = 'withdraw'
+    else:
+        physics = action
+    current, record = gas.project(book, cavern, data, physics)
+    reasons = list(record['violations'])
     if linked:
         record['well'] = binding['well']
         try:
             record['well_gate'] = well.gate(book.get('well_strings', binding['well']), start)
         except Rejected as error:
             reasons.extend(error.reasons)
+        if prepared is None and action == 'withdraw':
+            order = delivery.checked(book, data, action)
+            if order is not None and order['overlapping']:
+                reasons.append('delivery_segment_overlap')
     reasons.extend(apply_plan(book, data, action, work, record))
     if reasons and not abnormal:
         raise Rejected(*reasons, evidence=record)
@@ -117,7 +140,30 @@ def actual_gas(book, data, scene, work):
     if action == 'bypass' or abnormal:
         record['electric_energy'] = number(0)
     gas.commit(book, work, current, record)
-    if linked and not abnormal and action != 'bypass':
+    if prepared is None and preparable:
+        # An ordinary report must not silently strand an outstanding promise: its
+        # post-event state is revalidated against the whole remaining batch.
+        delivery.recheck(book, strict=True, reason='supervening_change', at=end)
+    if abnormal and linked:
+        # Real exceptional volumes stay booked as measured, but promises that can
+        # no longer be honoured are left explicitly unreachable.
+        delivery.refresh(book, reason='abnormal_actual', at=end)
+    if prepared is not None:
+        require(delivery.prepare_layer(book, prepared, data) in prepared['segment']['allowed'],
+                'delivery_layer_not_allowed')
+        settled = thermal.settle(book, work, dict(data, source=ident(data['source'])), 'withdraw',
+                                 binding['machine'], prepared['layer_id'], record['mass'],
+                                 record['before']['pressure'], scene['outlet_pressure'])
+        record['machine_interval'] = work
+        record['electric_energy'] = settled['electric_energy']
+        record['layer'] = prepared['layer']
+        record['delivery'] = prepared['segment']['delivery']
+        record['delivery_segment'] = prepared['segment']['id']
+        account = prepared['destination']
+        record['account'] = account
+        book.put('gas_intervals', work, record)
+        delivery.complete(book, prepared, work, record, settled['electric_energy'], end)
+    elif linked and not abnormal and action != 'bypass':
         layer = ident(data['layer'])
         require(layer in (binding['high'], binding['low']), 'layer_binding')
         thermal.settle(book, work, data, action, binding['machine'], layer, record['mass'],
@@ -152,9 +198,13 @@ def leak(book, data, scene, work):
         well.credit(book, row['source_account'], -mass, -energy)
     well.credit(book, destination, mass, energy)
     well.fault(book, name, row, incident, end, source)
-    return book.put('leak_receipts', work, book.stamp(well=name, incident=incident, source=source,
-                    start=start, end=end, mass=mass, energy=energy, destination=destination,
-                    original_destination=destination, gas_interval=gas_ref, diagnosis=data.get('diagnosis')), new=True)
+    receipt = book.put('leak_receipts', work, book.stamp(well=name, incident=incident, source=source,
+                         start=start, end=end, mass=mass, energy=energy, destination=destination,
+                         original_destination=destination, gas_interval=gas_ref,
+                         diagnosis=data.get('diagnosis')), new=True)
+    if scene['mode'] == 'linked':
+        delivery.refresh(book, reason='leak_actual', at=end)
+    return receipt
 
 
 def physical(book, subsystem, data, scene):
@@ -222,14 +272,22 @@ def dispatch(book, subsystem, command, data):
             return result
         if action in ('inject', 'withdraw', 'bypass', 'abnormal'):
             return physical(book, subsystem, data, scene)
+        if action in ('delivery', 'commit', 'allocate') and delivery.is_application(data):
+            return delivery.submit(book, data)
     elif subsystem == 'thermal':
         if action == 'curve':
             if scene['mode'] == 'linked':
                 require(data['machine'] == scene['binding']['machine'], 'machine_binding')
             book.advance(second(data['at']))
-            return thermal.curve(book, data)
+            result = thermal.curve(book, data)
+            if scene['mode'] == 'linked':
+                delivery.refresh(book, reason='curve_revision', at=second(data['at']))
+            return result
         if action == 'supplement':
-            return thermal.supplement(book, data)
+            result = thermal.supplement(book, data)
+            if scene['mode'] == 'linked':
+                delivery.refresh(book, reason='heat_supplement', at=second(data['at']))
+            return result
         if action in ('inject', 'withdraw'):
             return physical(book, subsystem, data, scene)
     elif subsystem == 'well':

@@ -52,7 +52,8 @@ def axis_index(axis, value):
     return None
 
 
-def settle(book, work, data, action, machine, layer_id, mass, high, low):
+
+def settle(book, work, data, action, machine, layer_id, mass, high, low, check=True):
     start, end = interval(data)
     require(high >= low > 0, 'machine_pressure_ratio')
     layer = book.get('heat_layers', layer_id)
@@ -81,7 +82,7 @@ def settle(book, work, data, action, machine, layer_id, mass, high, low):
             reasons.append('layer_temperature')
         if layer['available'] < heat:
             reasons.append('layer_heat_balance')
-        if reasons:
+        if reasons and check:
             raise Rejected(*reasons, evidence={
                 'layer': layer_id, 'version': layer['version'],
                 'available': layer['available'], 'required_heat': heat,
@@ -98,6 +99,7 @@ def settle(book, work, data, action, machine, layer_id, mass, high, low):
              direction='consumed' if action == 'inject' else 'generated', energy=electric, at=end), new=True)
     transfer(book, work, layer_id, layer, net, end, machine_interval=work, gross=heat, spilled=spilling,
              spill_account=ident(data.get('spill_account', 'ambient')) if spilling else None)
+    record['electric_energy'] = electric
     return record
 
 

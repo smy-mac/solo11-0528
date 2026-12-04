@@ -37,8 +37,9 @@ python3 -B -m cavernledger --db /tmp/cavernledger-local.sqlite gas register --in
 
 | 子系统与 `action` | 字段及业务结果 |
 | --- | --- |
-| `gas inject / withdraw / bypass` | `cavern/work/source/start/end/mass`。注气需 `temperature/source_account`，采气需 `destination`。联办机器段显式给 `layer`。可给 `version`、`layer_version`、`curve_revision` 校验证据版本。旁通只记气量与去向。 |
+| `gas inject / withdraw / bypass` | `cavern/work/source/start/end/mass`。注气需 `temperature/source_account`，采气需 `destination`。联办机器段显式给 `layer`。可给 `version`、`layer_version`、`curve_revision` 校验证据版本。旁通只记气量与去向。引用交付承诺的采气另给 `delivery/segment`（或 `application/piece`）：窗口、质量必须与承诺一致，实报层须在允许集合内；办理前会把该层固定后重算整批，办理后再次核定剩余承诺，任一步无解则整笔回滚，承诺保持未完成。 |
 | `gas plan / resume` | `job/at/window_start/window_end`。登记另需 `direction/target`，续办需当前 `revision`。实绩引用 `job/segment/revision`，只有成功实绩减少计划余量。 |
+| `gas delivery` | `delivery/segments`。每片具名给出 `start/end/mass/allowed_layers`，可给 `preferred_layer/destination`。受理时把本场景全部未完成承诺（最多八片）放在一起，按实际先后预测洞穴压力与逐层热库存求完整安排；任何两片不得重叠，窗口与质量既定。受理不产生实绩、不推进业务秒。`rejected` 时原承诺与安排不变。预计安排按 `coldest_sufficient_layer_first`：优先仍能满足本段的较低温热层，必要时回溯，因此存在完整安排时不会因默认偏好拒单。 |
 | `gas abnormal / pending / confirm` | 异常实绩显式给 `direction`、实际来源与归属，保留违反项。`pending` 以 `evidence/claim/reason` 保存待核材料。`confirm` 提供 `evidence/source` 与补充归属字段，确认仍须通过实量守恒及身份校验。 |
 | `gas measure` | `cavern/source/at/pressure/temperature`，可选 `sample_seq` 指定采样能见的提交位置。超过任一容差或缺模型锚点记待核。 |
 | `thermal curve` | `machine/direction/revision/at/ratios/rates/cells`。每格为 `ratio_index/rate_index/electric/heat`，膨胀格另有 `minimum`。系数单位为 kJ/kg，最末轴格包括右边界。 |
@@ -61,3 +62,5 @@ python3 -B -m cavernledger --db /tmp/cavernledger-local.sqlite gas register --in
 | 6 | `audit_failed` | 重放与持久投影不一致，`differences` 定位差异 |
 
 写事务先核对请求和实绩身份，再基于最新可见状态办理。领域拒绝留下回执，物理分录回滚。SQLite 故障回滚本次写事务，之前的成功记录可继续查询。审计从新临时库重放按提交顺序保存的原始请求，核对回执与所有业务实体。观测待核、领域拒绝和冲突可作为交班记录查询，只有通过过账路径的实绩改变物理余额。
+
+交付申请、剩余片段、预计安排、实际核销与失效原因分别保存在 `deliveries`、`delivery_segments`、`delivery_allocations` 三张投影，随 `gas query` 一并返回，关闭账簿后仍在，并由审计重放核对。普通注采、漏气、曲线修订与补热若会改变未兑现承诺所依赖的状态，也在办理后重新核定；实漏与异常实绩照实记录，但让承诺无法维持时留下带原因与失效项的不可继续兑现状态。
