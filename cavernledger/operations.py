@@ -1,3 +1,5 @@
+from fractions import Fraction
+
 from . import gas, thermal, well
 from .store import Conflict, Rejected, dump, ident, interval, number, require, second
 
@@ -134,7 +136,13 @@ def leak(book, data, scene, work):
     mass = number(data['mass'], positive=True)
     previous = [item for item in book.rows('leak_receipts').values() if item['well'] == name]
     require(all(not (start < item['end'] and item['start'] < end) for item in previous), 'leak_interval_overlap')
-    destination = row['accounts'][well.verified_destination(book, name, incident, data)]
+    diagnosis_key = data.get('diagnosis')
+    plan = well.calibrated_split_plan(book, name, incident, start, end, mass, diagnosis_key)
+    calibration = plan is not None
+    if calibration:
+        destination = row['accounts']['unlocated']
+    else:
+        destination = row['accounts'][well.verified_destination(book, name, incident, data)]
     source = ident(data['source'])
     book.advance(end)
     gas_ref = None
@@ -150,11 +158,57 @@ def leak(book, data, scene, work):
         require(account['mass'] > mass, 'positive_remaining_mass')
         energy = mass * account['energy'] / account['mass']
         well.credit(book, row['source_account'], -mass, -energy)
-    well.credit(book, destination, mass, energy)
+    if not calibration:
+        well.credit(book, destination, mass, energy)
+        allocation = None
+    else:
+        allocation = apply_calibrated_allocation(book, row, plan, mass, energy, destination)
     well.fault(book, name, row, incident, end, source)
-    return book.put('leak_receipts', work, book.stamp(well=name, incident=incident, source=source,
-                    start=start, end=end, mass=mass, energy=energy, destination=destination,
-                    original_destination=destination, gas_interval=gas_ref, diagnosis=data.get('diagnosis')), new=True)
+    receipt = book.stamp(well=name, incident=incident, source=source,
+                         start=start, end=end, mass=mass, energy=energy, destination=destination,
+                         original_destination=destination, gas_interval=gas_ref, diagnosis=diagnosis_key)
+    if allocation is not None:
+        receipt['allocation'] = allocation
+    return book.put('leak_receipts', work, receipt, new=True)
+
+
+def apply_calibrated_allocation(book, row, plan, mass, energy, unlocated_account):
+    # Default ledger policy: book only the share guaranteed under every feasible
+    # explanation of the joint calibration evidence; never guess an actual split.
+    # Energy follows this leak's exact unit-mass internal energy, and the
+    # unlocated remainder carries whatever rounding-free energy is left so that
+    # the per-route mass and energy totals equal the leak receipt exactly.
+    unit_energy = energy / mass
+    allocation = {'status': plan['status'], 'test': plan['test'], 'test_window': plan['test_window'],
+                  'routes': [], 'reason': plan.get('reason')}
+    located_mass = Fraction(0)
+    if plan['status'] == 'split':
+        for route in well.CALIBRATION_ROUTES:
+            share_mass = plan['shares'][route]
+            share_energy = share_mass * unit_energy
+            target = row['accounts'][route]
+            well.credit(book, target, share_mass, share_energy)
+            bounds = plan['ranges'][route]
+            allocation['routes'].append({'route': route, 'account': target, 'mass': share_mass,
+                                         'energy': share_energy, 'low': bounds['low'], 'high': bounds['high']})
+            located_mass += share_mass
+        allocation['residual_mass'] = plan['residual']
+        if plan['unique']:
+            allocation['policy'] = 'calibration_split_unique'
+            allocation['reason'] = 'joint_evidence_and_total_uniquely_locate_every_route'
+        else:
+            allocation['policy'] = 'guaranteed_share_only'
+            allocation['reason'] = ('only_the_share_guaranteed_under_every_feasible_explanation_is_booked;'
+                                    'the_remainder_stays_unlocated_without_guessing_the_split')
+    else:
+        allocation['residual_mass'] = mass
+        allocation['policy'] = plan['status']
+    residual_mass = mass - located_mass
+    residual_energy = energy - sum(item['energy'] for item in allocation['routes'])
+    if residual_mass > 0:
+        well.credit(book, unlocated_account, residual_mass, residual_energy)
+    allocation['unlocated'] = {'account': unlocated_account, 'mass': residual_mass, 'energy': residual_energy}
+    return allocation
 
 
 def physical(book, subsystem, data, scene):

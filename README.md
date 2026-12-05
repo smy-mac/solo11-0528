@@ -45,9 +45,9 @@ python3 -B -m cavernledger --db /tmp/cavernledger-local.sqlite gas register --in
 | `thermal inject / withdraw` | 台架实绩提供 `machine/layer/work/source/start/end/mass/high_pressure/low_pressure`。压缩溢热进入具名散热去向 `spill_account`，默认为 `ambient`。 |
 | `thermal supplement` | `layer/source/at/heat`。超过目标层可接收空间整笔拒绝。 |
 | `well close_intent / position / sample` | 通用 `well/source/at`。意图和实位提供 `generation/barrier`，实位另给 `position`。采样提供 `region/pressure`，可显式给 `generation`。 |
-| `well test` | `well/source/start/end/region/tubing_start/tubing_end/annulus_start/annulus_end/collected`。试验引用各自实关证据、两端环空观测及代次。 |
+| `well test` | `well/source/start/end/region/tubing_start/tubing_end/annulus_start/annulus_end/collected`。试验引用各自实关证据、两端环空观测及代次。混合实漏（管内压降率与环空压升都越限且外排有集气）可附 `calibration`：`biases` 给出最多三项各具名零偏的闭区间，`readings` 给出最多十二条指向 `annulus` 或 `external` 的折算质量闭区间，每条读数用 `terms` 列出零偏项及系数；读数须能同时成立，否则整笔试验拒绝，井筒代次、屏障状态和业务时间都不推进。 |
 | `well fault / repair / approve` | `well/source/at`。故障提供 `incident`，可带环空 `sample`。修复提供 `incident/generation`，核准提供 `generation/test`。联办核准后仍需两道分立的当前代次实开回执。 |
-| `well leak / relocate` | 漏气提供 `well/incident/work/source/start/end/mass`，有定位依据时附 `diagnosis`。迁移提供 `well/leak/source/at/diagnosis`，只移动待定位存量及伴随内能。 |
+| `well leak / relocate` | 漏气提供 `well/incident/work/source/start/end/mass`，有定位依据时附 `diagnosis`。迁移提供 `well/leak/source/at/diagnosis`，只移动待定位存量及伴随内能。引用 `calibrated` 试验的实漏按试验窗口与实测总量联合分账：内能按本笔漏气的单位质量内能计算，各去向质量与内能之和等于漏气回执。窗口不符或实测总量与标定证据冲突时整笔仍全挂待定位，回执 `allocation` 给出原因；能唯一确定时整笔分账，否则默认只入账在任何相容解释下都成立的份额，余额留待定位，不猜测实际分流。 |
 
 ## 回执与审计
 
