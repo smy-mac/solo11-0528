@@ -24,6 +24,19 @@ def register(book, data, at):
                     config_revision=1, source=source, at=at, opened_at=at, opened_seq=book.seq, version=1), new=True)
 
 
+def inject_step(config, before, mass, temperature):
+    """Pure one-second injection projection sharing the gas ledger's physics."""
+    added_energy = mass * config['cv'] * temperature / 1000
+    after = state(config, before['mass'] + mass, before['energy'] + added_energy)
+    checks = {
+        'temperature_bounds': config['temperature_min'] <= after['temperature'] <= config['temperature_max'],
+        'pressure_bounds': config['pressure_min'] <= after['pressure'] <= config['pressure_max'],
+        'mass_rate': mass <= config['inject_rate'],
+        'pressure_rate': abs(after['pressure'] - before['pressure']) <= config['pressure_rate'],
+    }
+    return after, added_energy, [key for key, passed in checks.items() if not passed]
+
+
 def project(book, cavern, data, action):
     current = book.get('caverns', cavern)
     start, end = interval(data)

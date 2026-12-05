@@ -52,6 +52,79 @@ def axis_index(axis, value):
     return None
 
 
+def active_curve(book, machine, direction, at):
+    figures = [row for row in book.rows('curves').values() if row['machine'] == machine and
+               row['direction'] == direction and row['at'] <= at]
+    return max(figures, key=lambda row: (row['at'], row['seq'])) if figures else None
+
+
+def cell_parts(curve, mass, rate, high_before, high_after, low):
+    """Split an injection second into the curve ratio cells its pressure path crosses.
+
+    Pressure moves linearly between the second endpoints, so each segment's mass
+    share equals its pressure share. Zero-mass contacts with cell boundaries are
+    excluded. A path touching a ratio outside the curve axis, or a missing cell,
+    returns None so the candidate trajectory cannot be selected.
+    """
+    parts = []
+    start_ratio, end_ratio = high_before / low, high_after / low
+    if not (curve['axes'][0][0] <= start_ratio and end_ratio <= curve['axes'][0][-1]):
+        return None
+    j = axis_index(curve['axes'][1], rate)
+    if j is None:
+        return None
+    boundaries = curve['axes'][0][1:-1]
+    points = [(start_ratio, high_before)]
+    for boundary in boundaries:
+        if min(start_ratio, end_ratio) < boundary < max(start_ratio, end_ratio):
+            pressure = boundary * low
+            points.append((boundary, pressure))
+    points.append((end_ratio, high_after))
+    for (ratio_left, pressure_left), (ratio_right, pressure_right) in zip(points, points[1:]):
+        segment_mass = mass * abs(pressure_right - pressure_left) / abs(high_after - high_before)
+        if segment_mass == 0:
+            continue
+        i = axis_index(curve['axes'][0], ratio_left)
+        if i is None or f'{i},{j}' not in curve['cells']:
+            return None
+        parts.append({'cell': [i, j], 'mass': segment_mass, 'pressure': pressure_left})
+    if not parts:
+        i = axis_index(curve['axes'][0], end_ratio)
+        if i is None or f'{i},{j}' not in curve['cells']:
+            return None
+        parts.append({'cell': [i, j], 'mass': mass, 'pressure': high_before})
+    return parts
+
+
+def dispatch_settle(book, work, data, machine, layer_id, start, end, rate, high_before, high_after,
+                    low, curve, parts):
+    """Settle one curtailment-window injection second over its crossed curve cells."""
+    layer = book.get('heat_layers', layer_id)
+    require(start >= layer['at'], 'layer_interval_overlap_or_old_start')
+    for row in book.rows('machine_intervals').values():
+        require(row['machine'] != machine or not (start < row['end'] and row['start'] < end),
+                'machine_interval_overlap')
+    mass = sum(part['mass'] for part in parts)
+    electric = sum(part['mass'] * curve['cells'][f'{part["cell"][0]},{part["cell"][1]}']['electric']
+                   for part in parts)
+    heat = sum(part['mass'] * curve['cells'][f'{part["cell"][0]},{part["cell"][1]}']['heat']
+               for part in parts)
+    net = min(heat, layer['headroom'])
+    spilling = heat - net
+    record = book.stamp(machine=machine, layer=layer_id, action='inject', mass=mass,
+                        start=start, end=end, high=high_after, low=low,
+                        ratio=high_after / low, rate=rate, curve_revision=curve['revision'],
+                        cells=[part['cell'] for part in parts], cell_parts=parts,
+                        source=data['source'], dispatch_inject=data['request_key'],
+                        gas_interval=work if book.get('gas_intervals', work, False) else None)
+    book.put('machine_intervals', work, record, new=True)
+    book.put('electric_receipts', work, book.stamp(machine_interval=work,
+             direction='consumed', energy=electric, at=end), new=True)
+    transfer(book, work, layer_id, layer, net, end, machine_interval=work, gross=heat,
+             spilled=spilling, spill_account=ident(data.get('spill_account', 'ambient')) if spilling else None)
+    return record, electric, heat, net, spilling
+
+
 def settle(book, work, data, action, machine, layer_id, mass, high, low):
     start, end = interval(data)
     require(high >= low > 0, 'machine_pressure_ratio')

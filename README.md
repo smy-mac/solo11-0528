@@ -38,6 +38,7 @@ python3 -B -m cavernledger --db /tmp/cavernledger-local.sqlite gas register --in
 | 子系统与 `action` | 字段及业务结果 |
 | --- | --- |
 | `gas inject / withdraw / bypass` | `cavern/work/source/start/end/mass`。注气需 `temperature/source_account`，采气需 `destination`。联办机器段显式给 `layer`。可给 `version`、`layer_version`、`curve_revision` 校验证据版本。旁通只记气量与去向。 |
+| `gas dispatch_inject` | 限电窗口模拟实作：`cavern/layer/work/source/source_account/temperature/target/start/end/rates/power_limits/total_power_limit/min_layer_heat`。`rates` 按秒给出候选质量率（每秒一至四个，零速仅在列出时可停机），`power_limits` 给出逐秒用电上限。窗口最多十二秒，灌足目标质量后可提前结束。每秒有流量时保持所选质量率，以气账模型复核压力、温度与变化率；随气体进洞按实际跨过的压比格对应质量结算电与热，格界端点的零质量接触不计费，缺格轨迹不可选。选轨按总用电最少、完工最早、速率字典序确定，成功后逐秒记气账、机器段、电收据与入层/散热分录，重放同文请求只回原回执。 |
 | `gas plan / resume` | `job/at/window_start/window_end`。登记另需 `direction/target`，续办需当前 `revision`。实绩引用 `job/segment/revision`，只有成功实绩减少计划余量。 |
 | `gas abnormal / pending / confirm` | 异常实绩显式给 `direction`、实际来源与归属，保留违反项。`pending` 以 `evidence/claim/reason` 保存待核材料。`confirm` 提供 `evidence/source` 与补充归属字段，确认仍须通过实量守恒及身份校验。 |
 | `gas measure` | `cavern/source/at/pressure/temperature`，可选 `sample_seq` 指定采样能见的提交位置。超过任一容差或缺模型锚点记待核。 |

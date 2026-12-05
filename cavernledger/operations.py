@@ -127,6 +127,183 @@ def actual_gas(book, data, scene, work):
     return record
 
 
+def dispatch_inject(book, data, scene):
+    """Curtailment-window injection: enumerate per-second rate trajectories, keep
+    only physically and commercially feasible ones, book the deterministic choice."""
+    require(scene['mode'] == 'linked', 'dispatch_inject_requires_linked_scene')
+    binding = scene['binding']
+    cavern_name = ident(data['cavern'])
+    require(cavern_name == binding['cavern'], 'cavern_binding')
+    layer_id = ident(data['layer'])
+    require(layer_id in (binding['high'], binding['low']), 'layer_binding')
+    machine = binding['machine']
+    start, end = interval(data)
+    window = end - start
+    require(1 <= window <= 12, 'dispatch_window_limit')
+    target = number(data['target'], positive=True)
+    supply_temperature = number(data['temperature'], positive=True)
+    supply_temperature_input = data['temperature']
+    account = ident(data['source_account'])
+    total_power_limit = number(data['total_power_limit'], minimum=0)
+    min_layer_heat = number(data['min_layer_heat'], minimum=0)
+    options = data['rates']
+    if not isinstance(options, list) or len(options) != window:
+        raise ValueError('rates must list one candidate group per window second')
+    second_limits = data['power_limits']
+    if not isinstance(second_limits, list) or len(second_limits) != window:
+        raise ValueError('power_limits must list one cap per window second')
+    candidates, raw_candidates, caps = [], [], []
+    for group, limit in zip(options, second_limits):
+        if not isinstance(group, list) or not group or len(group) > 4:
+            raise ValueError('each second allows one to four candidate rates')
+        parsed = sorted(number(rate, minimum=0) for rate in group)
+        if any(left == right for left, right in zip(parsed, parsed[1:])):
+            raise ValueError('duplicate candidate rate')
+        raw_by_value = {number(rate, minimum=0): rate for rate in group}
+        cap = number(limit, minimum=0)
+        if any(rate > target for rate in parsed):
+            raise ValueError('candidate rate exceeds target mass')
+        candidates.append(parsed)
+        raw_candidates.append(raw_by_value)
+        caps.append(cap)
+
+    current = book.get('caverns', cavern_name)
+    require(start >= current['at'], 'cavern_interval_overlap_or_old_start')
+    book.advance(start)
+    well.gate(book.get('well_strings', binding['well']), start)
+    low_pressure = scene['low_pressure']
+
+    feasible, failure_counts = [], {}
+
+    def remember_failure(kind):
+        failure_counts[kind] = failure_counts.get(kind, 0) + 1
+
+    def search(index, state_before, headroom, injected, power_used, heat_used, seconds, chosen):
+        if injected == target:
+            feasible.append({
+                'rates': tuple(chosen), 'finish_offset': index,
+                'seconds': [dict(detail, parts=list(detail['parts'])) for detail in seconds],
+                'power': power_used, 'heat': heat_used, 'headroom': headroom,
+            })
+            return
+        if index == window:
+            remember_failure('target_not_reached')
+            return
+        at = start + index
+        curve = thermal.active_curve(book, machine, 'inject', at)
+        if curve is None:
+            remember_failure('missing_curve_revision')
+            return
+        for rate in candidates[index]:
+            if rate == 0:
+                chosen.append(0)
+                search(index + 1, state_before, headroom, injected, power_used, heat_used,
+                       seconds, chosen)
+                chosen.pop()
+                continue
+            remaining = target - injected
+            mass = min(rate, remaining)
+            after, _added_energy, violations = gas.inject_step(
+                current['config'], state_before, mass, supply_temperature)
+            if violations:
+                remember_failure(','.join(violations))
+                continue
+            parts = thermal.cell_parts(curve, mass, rate, state_before['pressure'],
+                                       after['pressure'], low_pressure)
+            if parts is None:
+                remember_failure('missing_curve_cell')
+                continue
+            electric = sum(part['mass'] * curve['cells'][f'{part["cell"][0]},{part["cell"][1]}']['electric']
+                           for part in parts)
+            heat = sum(part['mass'] * curve['cells'][f'{part["cell"][0]},{part["cell"][1]}']['heat']
+                       for part in parts)
+            if electric > caps[index] or power_used + electric > total_power_limit:
+                remember_failure('power_limit_exceeded')
+                continue
+            net = min(heat, headroom)
+            if heat_used + net < min_layer_heat and injected + mass == target:
+                remember_failure('min_layer_heat')
+                continue
+            chosen.append(rate)
+            seconds.append({'offset': index, 'start': at, 'end': at + 1, 'rate': rate,
+                            'mass': mass, 'curve_revision': curve['revision'], 'parts': parts,
+                            'electric': electric, 'heat': heat})
+            search(index + 1, after, headroom - net, injected + mass, power_used + electric,
+                   heat_used + net, seconds, chosen)
+            seconds.pop()
+            chosen.pop()
+
+    opening = {key: current[key] for key in ('mass', 'energy', 'temperature', 'pressure')}
+    layer = book.get('heat_layers', layer_id)
+    search(0, opening, layer['headroom'], number(0), number(0), number(0), [], [])
+    if not feasible:
+        raise Rejected('no_feasible_dispatch_trajectory', evidence={
+            'target': target, 'window': [start, end], 'failures': failure_counts})
+    chosen_trajectory = min(feasible, key=lambda item: (item['power'], item['finish_offset'],
+                                                        item['rates']))
+
+    # Commit: each flowing second reuses the existing gas and thermal ledgers.
+    per_second, total_electric, total_heat, total_net, total_spill = [], number(0), number(0), number(0), number(0)
+    state_row = current
+    source = ident(data['source'])
+    for detail in chosen_trajectory['seconds']:
+        sec_start, sec_end = detail['start'], detail['end']
+        work = f'{ident(data["work"])}:{detail["offset"]:02d}'
+        sec_source = f'{source}:{detail["offset"]:02d}'
+        book.identity('actual_source', sec_source)
+        rate_input = raw_candidates[detail['offset']][detail['rate']]
+        operation = dict(data, start=sec_start, end=sec_end, mass=rate_input,
+                         temperature=supply_temperature_input, source=sec_source, work=work)
+        state_row, record = gas.project(book, cavern_name, operation, 'inject')
+        reasons = record['violations']
+        if reasons:
+            raise Rejected(*reasons, evidence=record)
+        record.update(well=binding['well'], well_gate=well.gate(
+            book.get('well_strings', binding['well']), sec_start),
+            source=sec_source, account=account, abnormal=False, work=work,
+            dispatch_inject=ident(data['request_key']))
+        gas.commit(book, work, state_row, record)
+        curve = thermal.active_curve(book, machine, 'inject', sec_start)
+        machine_record, electric, heat, net, spilling = thermal.dispatch_settle(
+            book, work, data, machine, layer_id, sec_start, sec_end, detail['rate'],
+            record['before']['pressure'], record['after']['pressure'], low_pressure,
+            curve, detail['parts'])
+        record['machine_interval'] = work
+        book.put('gas_intervals', work, record)
+        total_electric += electric
+        total_heat += heat
+        total_net += net
+        total_spill += spilling
+        per_second.append({
+            'second': sec_start, 'start': sec_start, 'end': sec_end,
+            'rate': detail['rate'], 'mass': detail['mass'], 'electric': electric,
+            'heat_gross': heat, 'heat_layer': net, 'heat_spilled': spilling,
+            'curve_revision': detail['curve_revision'],
+            'crossed_cells': [part['cell'] for part in detail['parts']],
+            'cell_mass': [{'cell': part['cell'], 'mass': part['mass']} for part in detail['parts']],
+            'pressure_before': record['before']['pressure'],
+            'pressure_after': record['after']['pressure'],
+            'gas_interval': work, 'machine_interval': work, 'source': sec_source,
+        })
+
+    finish = start + chosen_trajectory['finish_offset']
+    book.advance(finish)
+    final_cavern = book.get('caverns', cavern_name)
+    final_layer = book.get('heat_layers', layer_id)
+    return book.stamp(
+        action='dispatch_inject', cavern=cavern_name, layer=layer_id, machine=machine,
+        work=ident(data['work']), source=source, window_start=start, window_end=end,
+        finished_at=finish, target=target, injected=target, supply_temperature=supply_temperature,
+        source_account=account, rates=list(chosen_trajectory['rates']),
+        per_second=per_second, total_electric=total_electric,
+        total_heat_gross=total_heat, total_heat_layer=total_net, total_heat_spilled=total_spill,
+        power_limits=caps, total_power_limit=total_power_limit, min_layer_heat=min_layer_heat,
+        cavern_after={key: final_cavern[key] for key in ('mass', 'energy', 'temperature', 'pressure')},
+        layer_after={'temperature': final_layer['temperature'], 'available': final_layer['available'],
+                     'headroom': final_layer['headroom'], 'version': final_layer['version']},
+        policy=['minimum_total_electric', 'earliest_finish', 'rate_lexicographic'])
+
+
 def leak(book, data, scene, work):
     name, incident = ident(data['well']), ident(data['incident'])
     row = book.get('well_strings', name)
@@ -197,6 +374,8 @@ def dispatch(book, subsystem, command, data):
         if action == 'measure':
             cavern = ident(data['cavern'])
             return gas.measurement(book, cavern, data)
+        if action == 'dispatch_inject':
+            return dispatch_inject(book, data, scene)
         if action in ('plan', 'resume'):
             return plan_action(book, data)
         if action == 'pending':
