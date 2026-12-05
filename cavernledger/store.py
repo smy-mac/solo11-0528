@@ -5,7 +5,7 @@ from fractions import Fraction
 from contextlib import closing
 
 ORIGIN = '2000-01-01T00:00:00Z'
-TABLES = '''scenes caverns gas_intervals cavern_measurements heat_layers curves
+TABLES = '''scenes caverns gas_intervals cavern_measurements cavern_trajectories heat_layers curves
 machine_intervals thermal_transfers electric_receipts well_strings barrier_states
 annulus_samples integrity_tests leak_receipts gas_accounts repairs incidents
 relocations plans pending_evidence confirmations identities'''.split()
@@ -111,7 +111,7 @@ def initialize(db):
     db.execute('BEGIN IMMEDIATE')
     try:
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0, 1, 2):
+        if version not in (0, 1, 2, 3):
             raise sqlite3.DatabaseError('unsupported schema version')
         if version == 0:
             for table in TABLES:
@@ -122,6 +122,10 @@ def initialize(db):
         if version < 2:
             db.execute('CREATE INDEX IF NOT EXISTS events_scene_seq ON events(scene,seq)')
             db.execute('PRAGMA user_version=2')
+        if version < 3:
+            db.execute('''CREATE TABLE IF NOT EXISTS cavern_trajectories(
+                scene TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY(scene,id))''')
+            db.execute('PRAGMA user_version=3')
         db.commit()
     except BaseException:
         db.rollback()

@@ -52,24 +52,36 @@ def axis_index(axis, value):
     return None
 
 
-def settle(book, work, data, action, machine, layer_id, mass, high, low):
+def effective_curve(book, machine, action, start):
+    figures = [row for row in book.rows('curves').values() if row['machine'] == machine and
+               row['direction'] == action and row['at'] <= start]
+    require(bool(figures), 'missing_curve_revision')
+    return max(figures, key=lambda row: (row['at'], row['seq']))
+
+
+def locate_cell(curve, ratio, rate):
+    """Return (cell, [ratio_index, rate_index]); indices may be None off-axis."""
+    i, j = (axis_index(axis, value) for axis, value in zip(curve['axes'], (ratio, rate)))
+    if i is None or j is None:
+        return None, [i, j]
+    return curve['cells'].get(f'{i},{j}'), [i, j]
+
+
+def settle(book, work, data, action, machine, layer_id, mass, high, low, gas_link=None):
     start, end = interval(data)
     require(high >= low > 0, 'machine_pressure_ratio')
     layer = book.get('heat_layers', layer_id)
     require(start >= layer['at'], 'layer_interval_overlap_or_old_start')
     if 'layer_version' in data:
         require(type(data['layer_version']) is int and data['layer_version'] == layer['version'], 'layer_version')
-    figures = [row for row in book.rows('curves').values() if row['machine'] == machine and
-               row['direction'] == action and row['at'] <= start]
-    require(bool(figures), 'missing_curve_revision')
-    curve = max(figures, key=lambda row: (row['at'], row['seq']))
+    curve = effective_curve(book, machine, action, start)
     require(data.get('curve_revision', curve['revision']) == curve['revision'], 'stale_curve_revision')
     for row in book.rows('machine_intervals').values():
         require(row['machine'] != machine or not (start < row['end'] and row['start'] < end), 'machine_interval_overlap')
     ratio, rate = high / low, mass / (end - start)
-    i, j = (axis_index(axis, value) for axis, value in zip(curve['axes'], (ratio, rate)))
-    cell = curve['cells'].get(f'{i},{j}')
+    cell, indices = locate_cell(curve, ratio, rate)
     require(cell is not None, 'missing_curve_cell')
+    i, j = indices
     heat, electric = mass * cell['heat'], mass * cell['electric']
     spilling = number(0)
     if action == 'inject':
@@ -89,10 +101,12 @@ def settle(book, work, data, action, machine, layer_id, mass, high, low):
                 'curve_revision': curve['revision'], 'cell': [i, j],
             })
         net = -heat
+    if gas_link is None:
+        gas_link = work if book.get('gas_intervals', work, False) else None
     record = book.stamp(machine=machine, layer=layer_id, action=action, mass=mass,
                         start=start, end=end, high=high, low=low, ratio=ratio, rate=rate,
                         curve_revision=curve['revision'], cell=[i, j], source=data['source'],
-                        gas_interval=work if book.get('gas_intervals', work, False) else None)
+                        gas_interval=gas_link)
     book.put('machine_intervals', work, record, new=True)
     book.put('electric_receipts', work, book.stamp(machine_interval=work,
              direction='consumed' if action == 'inject' else 'generated', energy=electric, at=end), new=True)
