@@ -13,7 +13,7 @@ python3 -B -m cavernledger --db /tmp/cavernledger-demo.sqlite gas query --scene 
 python3 -B -m unittest
 ```
 
-请为初次演示使用新的临时路径。`init` 可重复执行，使用 SQLite `user_version` 管理初始化及索引迁移。各子系统有 `register`、`execute` 和 `query`。登记和执行用 `--input` 读取单个 JSON 请求对象。查询需 `--scene`，可用 `--object` 按名称查看状态与关联回执，`--start` 和 `--end` 裁剪事件列表。查询包括请求原文、拒绝和冲突，以及各账当前投影。物理片段使用 `[start,end)`，完成量在 `end` 生效。业务秒原点为 `2000-01-01T00:00:00Z`，同秒通过 `seq` 排序。
+请为初次演示使用新的临时路径。`init` 可重复执行，使用 SQLite `user_version` 管理初始化及索引迁移。各子系统有 `register`、`execute` 和 `query`，气账另有 `transfer`。登记和执行用 `--input` 读取单个 JSON 请求对象。查询需 `--scene`，可用 `--object` 按名称查看状态与关联回执，`--start` 和 `--end` 裁剪事件列表。查询包括请求原文、拒绝和冲突，以及各账当前投影。物理片段使用 `[start,end)`，完成量在 `end` 生效。业务秒原点为 `2000-01-01T00:00:00Z`，同秒通过 `seq` 排序。
 
 `fixtures/` 中的数组逐条给出 `subsystem`、`command`、`data` 和预期状态。通过 CLI 检查时，将单条 `data` 写入本地临时 JSON 文件，再运行相应命令。例如，以下命令从独立气账开账。
 
@@ -38,6 +38,7 @@ python3 -B -m cavernledger --db /tmp/cavernledger-local.sqlite gas register --in
 | 子系统与 `action` | 字段及业务结果 |
 | --- | --- |
 | `gas inject / withdraw / bypass` | `cavern/work/source/start/end/mass`。注气需 `temperature/source_account`，采气需 `destination`。联办机器段显式给 `layer`。可给 `version`、`layer_version`、`curve_revision` 校验证据版本。旁通只记气量与去向。 |
+| `gas transfer` | `ticket/start/end/scenes/segments`。倒气票一次跨 2 到 3 个联办场景，由台账在可行顺序中按 `policy`（默认 `max_terminal_energy`）选定并整票过账，详见 `docs/transfer.md`。 |
 | `gas plan / resume` | `job/at/window_start/window_end`。登记另需 `direction/target`，续办需当前 `revision`。实绩引用 `job/segment/revision`，只有成功实绩减少计划余量。 |
 | `gas abnormal / pending / confirm` | 异常实绩显式给 `direction`、实际来源与归属，保留违反项。`pending` 以 `evidence/claim/reason` 保存待核材料。`confirm` 提供 `evidence/source` 与补充归属字段，确认仍须通过实量守恒及身份校验。 |
 | `gas measure` | `cavern/source/at/pressure/temperature`，可选 `sample_seq` 指定采样能见的提交位置。超过任一容差或缺模型锚点记待核。 |

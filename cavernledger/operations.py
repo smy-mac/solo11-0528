@@ -1,4 +1,4 @@
-from . import gas, thermal, well
+from . import gas, thermal, transfer, well
 from .store import Conflict, Rejected, dump, ident, interval, number, require, second
 
 
@@ -188,6 +188,9 @@ def physical(book, subsystem, data, scene):
 def dispatch(book, subsystem, command, data):
     if command == 'register':
         return register(book, subsystem, data)
+    if command == 'transfer':
+        require(subsystem == 'gas', 'transfer_requires_gas_entry')
+        return transfer.execute(book, data)
     scene = book.scene_data()
     action = data['action']
     if not isinstance(action, str):

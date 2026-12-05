@@ -8,7 +8,8 @@ ORIGIN = '2000-01-01T00:00:00Z'
 TABLES = '''scenes caverns gas_intervals cavern_measurements heat_layers curves
 machine_intervals thermal_transfers electric_receipts well_strings barrier_states
 annulus_samples integrity_tests leak_receipts gas_accounts repairs incidents
-relocations plans pending_evidence confirmations identities'''.split()
+relocations plans pending_evidence confirmations identities
+transfer_tickets transfer_segments'''.split()
 
 
 class Rejected(Exception):
@@ -111,7 +112,7 @@ def initialize(db):
     db.execute('BEGIN IMMEDIATE')
     try:
         version = db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0, 1, 2):
+        if version not in (0, 1, 2, 3):
             raise sqlite3.DatabaseError('unsupported schema version')
         if version == 0:
             for table in TABLES:
@@ -121,7 +122,12 @@ def initialize(db):
                 UNIQUE(scene,request_key))''')
         if version < 2:
             db.execute('CREATE INDEX IF NOT EXISTS events_scene_seq ON events(scene,seq)')
-            db.execute('PRAGMA user_version=2')
+        if version < 3:
+            # Transfer tickets were added after the initial schema.  Older
+            # databases get the two new tables without touching any data.
+            for table in ('transfer_tickets', 'transfer_segments'):
+                db.execute(f'CREATE TABLE IF NOT EXISTS {table}(scene TEXT, id TEXT, data TEXT NOT NULL, PRIMARY KEY(scene,id))')
+            db.execute('PRAGMA user_version=3')
         db.commit()
     except BaseException:
         db.rollback()

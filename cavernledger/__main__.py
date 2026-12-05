@@ -8,7 +8,8 @@ from .audit import audit
 from .store import ORIGIN, Ledger, connect, dump, exact, initialize, parse, second, submit
 
 GROUPS = {
-    'gas': ('caverns', 'gas_intervals', 'cavern_measurements', 'plans', 'pending_evidence', 'confirmations'),
+    'gas': ('caverns', 'gas_intervals', 'cavern_measurements', 'plans', 'pending_evidence', 'confirmations',
+            'transfer_tickets', 'transfer_segments'),
     'thermal': ('heat_layers', 'curves', 'machine_intervals', 'thermal_transfers', 'electric_receipts'),
     'well': ('well_strings', 'barrier_states', 'annulus_samples', 'integrity_tests', 'leak_receipts',
              'gas_accounts', 'incidents', 'repairs', 'relocations'),
@@ -47,7 +48,7 @@ def query(path, args):
         if args.object:
             names = {args.object}
             references = {'cavern', 'well', 'job', 'layer', 'machine', 'gas_interval', 'machine_interval',
-                          'account', 'destination', 'origin', 'leak', 'incident', 'source', 'evidence'}
+                          'account', 'destination', 'origin', 'leak', 'incident', 'source', 'evidence', 'ticket'}
 
             def related(key, record):
                 return key in names or any(isinstance(record.get(ref), str) and record[ref] in names for ref in references)
@@ -113,6 +114,8 @@ def main(argv=None):
         actions = root.add_parser(name).add_subparsers(dest='command', required=True)
         for action in ('register', 'execute'):
             actions.add_parser(action).add_argument('--input', required=True, type=Path)
+        if name == 'gas':
+            actions.add_parser('transfer').add_argument('--input', required=True, type=Path)
         reader = actions.add_parser('query')
         reader.add_argument('--scene', required=True)
         reader.add_argument('--object')
@@ -123,7 +126,7 @@ def main(argv=None):
         if args.subsystem == 'init':
             with closing(connect(args.db)) as db:
                 initialize(db)
-            response = {'status': 'ok', 'schema_version': 2, 'origin': ORIGIN}
+            response = {'status': 'ok', 'schema_version': 3, 'origin': ORIGIN}
         elif args.subsystem == 'demo':
             response = run_demo(args.db)
         elif args.subsystem == 'audit':
